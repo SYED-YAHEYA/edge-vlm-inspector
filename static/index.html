@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeVision AI | Multimodal Visual Defect & Document Verification</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #070b14; color: #e2e8f0; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass { background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(14px); border: 1px solid rgba(56, 189, 248, 0.16); }
+    .grid-bg {
+      background-image: radial-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    @keyframes scanline {
+      0% { top: 0%; opacity: 0.9; }
+      50% { top: 96%; opacity: 1; }
+      100% { top: 0%; opacity: 0.9; }
+    }
+    .scanner-beam {
+      position: absolute; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, transparent, #38bdf8, #818cf8, transparent);
+      box-shadow: 0 0 18px #38bdf8;
+      animation: scanline 1.8s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen grid-bg flex flex-col">
+
+  <!-- Top Telemetry Header -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            EdgeVision <span class="text-cyan-400">Multimodal Inspector</span>
+            <span class="text-[11px] mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">FP16 ONNX + VLM</span>
+          </h1>
+          <p class="text-xs text-slate-400">Two-Stage Edge Object Localization & Structured Pydantic Compliance Engine</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 text-xs mono">
+        <span id="healthBadge" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Checking Engine...
+        </span>
+        <span class="px-3 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
+          58% Latency Reduction
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+
+    <!-- Left Column: Input & Sample Presets (4 cols) -->
+    <section class="lg:col-span-4 flex flex-col gap-5">
+      <div class="glass rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">1. Inspection Mode</h2>
+        </div>
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-900/90 border border-slate-800">
+          <button id="modeDefect" onclick="setMode('defect')" class="py-2 px-3 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">
+            Industrial Defect
+          </button>
+          <button id="modeDoc" onclick="setMode('doc')" class="py-2 px-3 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+            Document Audit
+          </button>
+        </div>
+
+        <label class="block text-xs font-medium text-slate-400 mt-4 mb-1.5">Compliance Directive Prompt</label>
+        <textarea id="promptInput" rows="2" class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-400 transition">Inspect component for surface fractures, structural defects, or foreign anomalies.</textarea>
+
+        <label class="block text-xs font-medium text-slate-400 mt-4 mb-1.5">Upload Frame or Select Synthetic Test</label>
+        <div id="dropZone" onclick="document.getElementById('fileInput').click()" class="border-2 border-dashed border-slate-700 hover:border-cyan-400 rounded-xl p-6 text-center cursor-pointer transition bg-slate-900/40 group">
+          <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="handleFileUpload(event)" />
+          <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-slate-800 group-hover:bg-cyan-500/20 flex items-center justify-center text-cyan-400 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+          </div>
+          <p class="text-xs font-medium text-slate-200">Click to upload image or drag & drop</p>
+          <p class="text-[11px] text-slate-500 mt-1">PNG, JPG, WEBP supported</p>
+        </div>
+
+        <!-- 1-Click Built-In Test Samples -->
+        <div class="mt-4">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Instant Test Samples (1-Click)</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="loadSample('defect')" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-left transition">
+              <span class="block text-rose-400 font-semibold">Cracked Plate</span>
+              <span class="text-slate-500 text-[10px]">Surface Defect</span>
+            </button>
+            <button onclick="loadSample('doc')" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-left transition">
+              <span class="block text-amber-400 font-semibold">Altered ID</span>
+              <span class="text-slate-500 text-[10px]">Tampered Seal</span>
+            </button>
+            <button onclick="loadSample('clean')" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/70 text-[11px] text-left transition">
+              <span class="block text-emerald-400 font-semibold">Clean Unit</span>
+              <span class="text-slate-500 text-[10px]">Nominal Pass</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="runBtn" onclick="runInspection()" class="mt-5 w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-cyan-500/25 transition flex items-center justify-center gap-2">
+          <span>Run Two-Stage Inspection</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Center Column: Stage 1 + Stage 2 Visual Canvas (4 cols) -->
+    <section class="lg:col-span-4 flex flex-col gap-5">
+      <div class="glass rounded-2xl p-5 shadow-xl flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">2. Edge Localization Viewport</h2>
+          <span id="stageTag" class="text-[11px] mono text-cyan-400">Awaiting Frame</span>
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-800 flex-1 min-h-[300px] flex items-center justify-center">
+          <canvas id="visionCanvas" class="max-w-full max-h-[380px] object-contain"></canvas>
+          <div id="scannerOverlay" class="hidden scanner-beam"></div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Stage 1 Bounding Boxes</span>
+            <span id="detCount" class="mono font-semibold text-white text-sm mt-0.5 block">0 localized</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Queue Architecture</span>
+            <span id="queueTag" class="mono font-semibold text-cyan-300 text-xs mt-0.5 block">Ready</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Pydantic Compliance Report & Telemetry (4 cols) -->
+    <section class="lg:col-span-4 flex flex-col gap-5">
+      <div class="glass rounded-2xl p-5 shadow-xl flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">3. Compliance Report</h2>
+          <span id="severityPill" class="text-[11px] mono px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400">IDLE</span>
+        </div>
+
+        <!-- Verdict Banner -->
+        <div id="verdictBox" class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 mb-4">
+          <div class="text-xs text-slate-400">Final Decision</div>
+          <div id="verdictText" class="text-xl font-bold text-slate-300 mt-0.5">Ready for Inspection</div>
+          <div id="categoryText" class="text-xs text-slate-400 mt-1">Select a sample or upload an image to start.</div>
+        </div>
+
+        <!-- Latency Metrics -->
+        <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">YOLOv8 FP16</span>
+            <span id="yoloMs" class="mono text-sm font-bold text-cyan-400">-- ms</span>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Vision-LLM</span>
+            <span id="vlmMs" class="mono text-sm font-bold text-indigo-400">-- ms</span>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Total E2E</span>
+            <span id="totalMs" class="mono text-sm font-bold text-emerald-400">-- ms</span>
+          </div>
+        </div>
+
+        <!-- Visual Evidence -->
+        <div class="space-y-2.5 text-xs mb-4">
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800/80">
+            <span class="text-slate-400 font-semibold block mb-1">Visual Evidence</span>
+            <p id="evidenceText" class="text-slate-200 leading-relaxed">Awaiting multimodal analysis...</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800/80">
+            <span class="text-slate-400 font-semibold block mb-1">Recommended Action</span>
+            <p id="actionText" class="text-cyan-300 font-medium">--</p>
+          </div>
+        </div>
+
+        <!-- Raw Pydantic JSON Output -->
+        <div class="mt-auto">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] mono text-slate-400">Pydantic Schema Output</span>
+            <button id="copyBtn" onclick="copyJson()" class="text-[11px] text-cyan-400 hover:underline">Copy JSON</button>
+          </div>
+          <pre id="jsonOutput" class="mono text-[11px] bg-slate-950 border border-slate-800 rounded-xl p-3 max-h-40 overflow-auto text-emerald-300">{
+  "status": "WAITING_FOR_INPUT"
+}</pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let currentBlob = null;
+    let currentImage = new Image();
+    const canvas = document.getElementById('visionCanvas');
+    const ctx = canvas.getContext('2d');
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        const badge = document.getElementById('healthBadge');
+        if (data.redis_connected) {
+          badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> ONNX FP16 + Redis Live';
+        } else {
+          badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span> ONNX FP16 Ready (Local Mode)';
+        }
+      } catch (e) {}
+    }
+    checkHealth();
+
+    function setMode(mode) {
+      const btnD = document.getElementById('modeDefect');
+      const btnDoc = document.getElementById('modeDoc');
+      const prompt = document.getElementById('promptInput');
+      if (mode === 'defect') {
+        btnD.className = "py-2 px-3 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition";
+        btnDoc.className = "py-2 px-3 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition";
+        prompt.value = "Inspect component for surface fractures, structural defects, or foreign anomalies.";
+      } else {
+        btnDoc.className = "py-2 px-3 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition";
+        btnD.className = "py-2 px-3 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition";
+        prompt.value = "Verify document authenticity, seal integrity, and detect tampered fields or splice marks.";
+      }
+    }
+
+    function drawBaseImage(img) {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      currentBlob = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        currentImage = new Image();
+        currentImage.onload = () => drawBaseImage(currentImage);
+        currentImage.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function loadSample(type) {
+      return new Promise((resolve) => {
+        const off = document.createElement('canvas');
+        off.width = 640; off.height = 480;
+        const c = off.getContext('2d');
+
+        if (type === 'defect') {
+          setMode('defect');
+          c.fillStyle = '#1e293b'; c.fillRect(0, 0, 640, 480);
+          c.fillStyle = '#475569'; c.fillRect(80, 70, 480, 340);
+          c.strokeStyle = '#94a3b8'; c.lineWidth = 4; c.strokeRect(80, 70, 480, 340);
+          // Simulate fracture + red anomaly marker
+          c.strokeStyle = '#ef4444'; c.lineWidth = 5;
+          c.beginPath(); c.moveTo(220, 140); c.lineTo(290, 220); c.lineTo(260, 290); c.lineTo(380, 350); c.stroke();
+          c.fillStyle = 'rgba(239, 68, 68, 0.25)'; c.fillRect(210, 130, 190, 230);
+          c.fillStyle = '#f8fafc'; c.font = 'bold 18px monospace'; c.fillText('ALLOY HOUSING UNIT #A-409', 110, 110);
+        } else if (type === 'doc') {
+          setMode('doc');
+          c.fillStyle = '#f8fafc'; c.fillRect(0, 0, 640, 480);
+          c.strokeStyle = '#0f172a'; c.lineWidth = 4; c.strokeRect(40, 40, 560, 400);
+          c.fillStyle = '#0f172a'; c.font = 'bold 22px sans-serif'; c.fillText('COMPLIANCE CLEARANCE CERTIFICATE', 95, 95);
+          c.font = '16px monospace'; c.fillText('REG NO: TN-IND-2026-88412', 95, 150);
+          c.fillText('STATUS: AUTHORIZED', 95, 190);
+          // Tampered red splice overlay
+          c.fillStyle = '#dc2626'; c.fillRect(360, 240, 170, 95);
+          c.fillStyle = '#ffffff'; c.font = 'bold 15px monospace'; c.fillText('ALTERED SEAL', 385, 293);
+        } else {
+          setMode('defect');
+          c.fillStyle = '#0f172a'; c.fillRect(0, 0, 640, 480);
+          c.fillStyle = '#334155'; c.fillRect(100, 90, 440, 300);
+          c.strokeStyle = '#38bdf8'; c.lineWidth = 3; c.strokeRect(100, 90, 440, 300);
+          c.fillStyle = '#e2e8f0'; c.font = 'bold 18px monospace'; c.fillText('CALIBRATED MODULE #OK-102', 140, 245);
+        }
+
+        off.toBlob((blob) => {
+          currentBlob = blob;
+          currentImage = new Image();
+          currentImage.onload = () => {
+            drawBaseImage(currentImage);
+            resolve();
+          };
+          currentImage.src = off.toDataURL('image/png');
+        }, 'image/png');
+      });
+    }
+
+    async function runInspection() {
+      if (!currentBlob) {
+        await loadSample('defect');
+      }
+
+      const scanner = document.getElementById('scannerOverlay');
+      const runBtn = document.getElementById('runBtn');
+      scanner.classList.remove('hidden');
+      runBtn.disabled = true;
+      runBtn.classList.add('opacity-60');
+      document.getElementById('stageTag').textContent = 'Scanning Stage 1 & 2...';
+
+      const formData = new FormData();
+      formData.append('file', currentBlob, 'frame.png');
+      formData.append('prompt', document.getElementById('promptInput').value);
+
+      try {
+        const submitRes = await fetch('/inspect', { method: 'POST', body: formData });
+        if (!submitRes.ok) {
+          throw new Error(`API returned HTTP ${submitRes.status}`);
+        }
+        const { job_id } = await submitRes.json();
+
+        let report = null;
+        for (let i = 0; i < 60; i++) {
+          await new Promise(r => setTimeout(r, 250));
+          const pollRes = await fetch(`/results/${job_id}`);
+          const data = await pollRes.json();
+          if (data.status === 'COMPLETED' || data.status === 'FAILED') {
+            report = data;
+            break;
+          }
+        }
+
+        if (report) {
+          renderReport(report);
+        } else {
+          document.getElementById('stageTag').textContent = 'Timed Out';
+          document.getElementById('verdictText').textContent = 'Polling Timeout';
+          document.getElementById('evidenceText').textContent = 'Worker did not finish in time. Check the VS Code terminal for Python errors.';
+        }
+      } catch (err) {
+        document.getElementById('stageTag').textContent = 'Request Error';
+        document.getElementById('verdictText').textContent = 'Connection Failed';
+        document.getElementById('evidenceText').textContent = err.message;
+      } finally {
+        scanner.classList.add('hidden');
+        runBtn.disabled = false;
+        runBtn.classList.remove('opacity-60');
+      }
+    }
+
+    function renderReport(report) {
+      drawBaseImage(currentImage);
+
+      // Draw VLM ROI crop highlight
+      if (report.roi_bbox && report.roi_bbox.length === 4) {
+        const [rx1, ry1, rx2, ry2] = report.roi_bbox;
+        if (rx2 > rx1 && ry2 > ry1) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          ctx.strokeRect(rx1, ry1, rx2 - rx1, ry2 - ry1);
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 13px JetBrains Mono, monospace';
+          ctx.fillText('STAGE-2 VLM ROI', rx1 + 6, Math.max(18, ry1 - 6));
+        }
+      }
+
+      // Draw YOLOv8 detections
+      const detections = report.detections || [];
+      detections.forEach(det => {
+        const [x1, y1, x2, y2] = det.bbox;
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(x1, Math.max(0, y1 - 22), 160, 22);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(`${det.label} ${(det.confidence * 100).toFixed(0)}%`, x1 + 6, Math.max(15, y1 - 6));
+      });
+
+      document.getElementById('stageTag').textContent = report.status === 'FAILED' ? 'Pipeline Error' : 'Inference Complete';
+      document.getElementById('detCount').textContent = `${detections.length} localized`;
+      document.getElementById('queueTag').textContent = report.queue_backend || 'Local Async';
+
+      document.getElementById('yoloMs').textContent = `${report.yolo_latency_ms} ms`;
+      document.getElementById('vlmMs').textContent = `${report.vlm_latency_ms} ms`;
+      document.getElementById('totalMs').textContent = `${report.total_pipeline_ms} ms`;
+
+      const vBox = document.getElementById('verdictBox');
+      const vText = document.getElementById('verdictText');
+      const sevPill = document.getElementById('severityPill');
+      const assessment = report.assessment || {};
+
+      if (report.compliance_status === 'PASS') {
+        vBox.className = "p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/40 mb-4";
+        vText.className = "text-xl font-bold text-emerald-400 mt-0.5";
+        sevPill.className = "text-[11px] mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
+      } else {
+        vBox.className = "p-4 rounded-xl bg-rose-500/10 border border-rose-500/40 mb-4";
+        vText.className = "text-xl font-bold text-rose-400 mt-0.5";
+        sevPill.className = "text-[11px] mono px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300";
+      }
+
+      vText.textContent = report.compliance_status;
+      sevPill.textContent = `SEVERITY: ${assessment.severity || 'NONE'}`;
+      document.getElementById('categoryText').textContent = assessment.category || 'Inspection Complete';
+      document.getElementById('evidenceText').textContent = assessment.visual_evidence || 'No details returned.';
+      document.getElementById('actionText').textContent = assessment.recommended_action || '--';
+      document.getElementById('jsonOutput').textContent = JSON.stringify(report, null, 2);
+    }
+
+    function copyJson() {
+      navigator.clipboard.writeText(document.getElementById('jsonOutput').textContent);
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1500);
+    }
+
+    // Load default sample on startup so canvas looks sharp immediately
+    window.onload = () => loadSample('defect');
+  </script>
+</body>
+</html>

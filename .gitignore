@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+.env
+models/*.pt
+yolov8n.onnx.data
+.DS_Store
